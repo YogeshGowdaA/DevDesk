@@ -1,3 +1,4 @@
+
 import os
 import uuid
 
@@ -20,7 +21,7 @@ if not os.getenv("GOOGLE_API_KEY"):
 
 ss = st.session_state
 if "graph" not in ss:
-    llm = ChatGoogleGenerativeAI(model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+    llm = ChatGoogleGenerativeAI(model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"), max_retries=3)
     store = InMemoryVectorStore(GoogleGenerativeAIEmbeddings(
         model=os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-2")))
     load_folder(store, "sample_docs")
@@ -40,14 +41,24 @@ def run(payload):
 
 
 with st.sidebar:
+    if st.button("New chat"):
+        ss.config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+        st.rerun()
     st.header("Your documents")
     files = st.file_uploader("Add .txt, .md or .pdf", type=["txt", "md", "pdf"],
                              accept_multiple_files=True)
     for f in files or []:
         if f.file_id not in ss.indexed:
-            count = add_document(ss.store, f.name, f.getvalue())
+            try:
+                count = add_document(ss.store, f.name, f.getvalue())
+            except Exception as error:
+                st.error(f"Could not index {f.name}: {error}")
+                continue
             ss.indexed.add(f.file_id)
-            st.success(f"{f.name}: {count} chunks added")
+            if count:
+                st.success(f"{f.name}: {count} chunks added")
+            else:
+                st.warning(f"{f.name} has no readable text.")
 
 snapshot = ss.graph.get_state(ss.config)
 state = snapshot.values
