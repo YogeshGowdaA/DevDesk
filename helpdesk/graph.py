@@ -1,3 +1,4 @@
+
 import operator
 from typing import Annotated, Literal, TypedDict
 
@@ -31,7 +32,8 @@ def build_graph(llm, store):
 
     def classify(state: State):
         recent = state.get("history", [])[-4:]
-        result = llm.with_structured_output(Route).invoke(
+        try:
+            result = llm.with_structured_output(Route).invoke(
             "Route the question to one agent.\n"
             "rag: company or product documentation, policies, setup.\n"
             "coding: writing, explaining or debugging code.\n"
@@ -39,7 +41,9 @@ def build_graph(llm, store):
             "Give a low confidence if the question is ambiguous.\n"
             f"Recent chat: {recent}\nQuestion: {state['question']}"
         )
-        return {"route": result.agent, "confidence": result.confidence}
+            return {"route": result.agent, "confidence": result.confidence}
+        except Exception:  # unusable classifier reply: let the human choose
+            return {"route": "general", "confidence": 0.0}
 
     def pick_agent(state: State):
         choice = interrupt({"type": "pick", "suggested": state["route"]})
